@@ -73,9 +73,10 @@
       };
 
       const socket = io(`${location.origin}/${package_name}`, {
-        transports: ['websocket', 'polling'],
-        withCredentials: true,
-      });
+        path: '/socket.io',
+        timeout: 20000,
+        reconnectionDelay: 1000,
+      })
 
       const termEl = document.getElementById('terminal');
       const term = new Terminal({
