@@ -148,9 +148,17 @@ class LogicTerminal(object):
                     entry['last_active'] = time.time()
 
                 payload = data.get('data') if isinstance(data, dict) else data
-                if not isinstance(payload, (str, unicode)):  # noqa: F821
+                if isinstance(payload, bytes):
+                    payload = payload.decode('ascii', errors='ignore')
+                if not isinstance(payload, str):
                     return
-                raw = base64.b64decode(payload)
+
+                clean_b64 = ''.join(payload.split())
+                missing_pad = (-len(clean_b64)) % 4
+                if missing_pad:
+                    clean_b64 += '=' * missing_pad
+                raw = base64.b64decode(clean_b64)
+
                 if not raw or len(raw) > MAX_INPUT_BYTES:
                     return
                 os.write(fd, raw)
