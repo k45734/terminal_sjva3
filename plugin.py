@@ -23,13 +23,13 @@ menu = {
     'sub': [
         ['terminal', u'웹 터미널'],
     ],
-    'category': 'system',
+    'category': 'beta',
 }
 
 plugin_info = {
     'version': '0.1.0',
     'name': u'터미널',
-    'category_name': 'system',
+    'category_name': 'beta',
     'icon': '',
     'developer': 'local',
     'description': u'SJVA2 웹 터미널 플러그인',
