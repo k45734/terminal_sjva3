@@ -81,9 +81,10 @@ class LogicTerminal(object):
         def on_connect():
             sid = request.sid
             try:
-                if not _is_authorized_admin():
+                # 1단계 진단용: 실제 SJVA3/SJVA2 사용자 모델 확인 후 _is_authorized_admin()으로 복구
+                if not getattr(current_user, 'is_authenticated', False):
                     logger.warning(
-                        'terminal connect denied (auth) - sid:%s, ip:%s',
+                        'terminal connect denied (unauthenticated) - sid:%s, ip:%s',
                         sid,
                         request.remote_addr,
                     )
@@ -136,7 +137,7 @@ class LogicTerminal(object):
         @socketio.on('input', namespace=ns)
         def on_input(data):
             try:
-                if not _is_authorized_admin():
+                if not getattr(current_user, 'is_authenticated', False):
                     return
                 sid = request.sid
                 with cls.lock:
@@ -160,7 +161,7 @@ class LogicTerminal(object):
         @socketio.on('resize', namespace=ns)
         def on_resize(data):
             try:
-                if not _is_authorized_admin() or not isinstance(data, dict):
+                if not getattr(current_user, 'is_authenticated', False) or not isinstance(data, dict):
                     return
                 sid = request.sid
                 rows = int(data.get('rows', 0))
