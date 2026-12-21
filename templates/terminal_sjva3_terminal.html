@@ -6,8 +6,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <link rel="shortcut icon" href="{{ url_for('static', filename='img/favicon.ico') }}">
 
-    <!-- SJVA3(python-socketio / Flask-SocketIO 최신 계열) 호환용 클라이언트 -->
-    <script src="https://cdn.socket.io/4.7.5/socket.io.min.js"></script>
+    <!-- SJVA2 / 구버전 Flask-SocketIO 호환용 1.4.6 -->
+    <script type="text/javascript" src="https://cdnjs.cloudflare.com/ajax/libs/socket.io/1.4.6/socket.io.js"></script>
 
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/xterm@4/css/xterm.min.css">
     <style>
@@ -22,7 +22,6 @@
     </style>
 
     <script src="https://cdn.jsdelivr.net/npm/xterm@4/lib/xterm.min.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/xterm-addon-webgl@0.11.2/lib/xterm-addon-webgl.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/xterm-addon-web-links@0.4.0/lib/xterm-addon-web-links.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/xterm-addon-fit@0.5.0/lib/xterm-addon-fit.min.js"></script>
   </head>
@@ -72,11 +71,7 @@
         brightWhite: '#FFFFFF',
       };
 
-      const socket = io(`${location.origin}/${package_name}`, {
-        path: '/socket.io',
-        timeout: 20000,
-        reconnectionDelay: 1000,
-      })
+      const socket = io.connect(`${location.origin}/${package_name}`);
 
       const termEl = document.getElementById('terminal');
       const term = new Terminal({
@@ -94,16 +89,6 @@
       fitAddon.fit();
       term.focus();
 
-      try {
-        const webglAddon = new WebglAddon.WebglAddon();
-        webglAddon.onContextLoss(() => {
-          webglAddon.dispose();
-        });
-        term.loadAddon(webglAddon);
-      } catch (e) {
-        console.log('WebGL2 렌더링을 사용할 수 없습니다.', e);
-      }
-
       const resize = () => {
         fitAddon.fit();
         if (socket.connected) {
@@ -112,13 +97,13 @@
       };
 
       socket.on('connect', () => {
-        console.log('connected', socket.id);
+        console.log('connected');
         resize();
         term.focus();
       });
 
       socket.on('connect_error', (err) => {
-        console.error('connect_error:', err && err.message ? err.message : err);
+        console.error('connect_error:', err);
       });
 
       socket.on('disconnect', (reason) => {
@@ -134,6 +119,7 @@
           console.warn('socket not connected; input dropped');
           return;
         }
+        // 한글 깨짐 방지를 위해 base64 인코딩 후 전송
         socket.emit('input', base64_encode(data));
       });
 
