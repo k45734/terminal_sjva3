@@ -48,11 +48,17 @@ def _build_safe_env():
 def _is_authorized_admin():
     if not getattr(current_user, 'is_authenticated', False):
         return False
+
     user_type = getattr(current_user, 'user_type', None)
     if user_type is not None and user_type not in ('admin', 0):
         return False
-    if hasattr(current_user, 'is_admin') and not current_user.is_admin:
+
+    is_admin = getattr(current_user, 'is_admin', None)
+    if callable(is_admin):
+        is_admin = is_admin()
+    if is_admin is not None and not bool(is_admin):
         return False
+
     return True
 
 
@@ -81,12 +87,12 @@ class LogicTerminal(object):
         def on_connect():
             sid = request.sid
             try:
-                # 1단계 진단용: 실제 SJVA3/SJVA2 사용자 모델 확인 후 _is_authorized_admin()으로 복구
-                if not getattr(current_user, 'is_authenticated', False):
+                if not _is_authorized_admin():
                     logger.warning(
-                        'terminal connect denied (unauthenticated) - sid:%s, ip:%s',
+                        'terminal connect denied (unauthorized) - sid:%s, ip:%s, user:%s',
                         sid,
                         request.remote_addr,
+                        getattr(current_user, 'id', None),
                     )
                     return False
 
@@ -137,7 +143,7 @@ class LogicTerminal(object):
         @socketio.on('input', namespace=ns)
         def on_input(data):
             try:
-                if not getattr(current_user, 'is_authenticated', False):
+                if not _is_authorized_admin():
                     return
                 sid = request.sid
                 with cls.lock:
@@ -169,7 +175,7 @@ class LogicTerminal(object):
         @socketio.on('resize', namespace=ns)
         def on_resize(data):
             try:
-                if not getattr(current_user, 'is_authenticated', False) or not isinstance(data, dict):
+                if not _is_authorized_admin() or not isinstance(data, dict):
                     return
                 sid = request.sid
                 rows = int(data.get('rows', 0))
