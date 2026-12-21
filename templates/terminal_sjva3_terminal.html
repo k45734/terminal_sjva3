@@ -6,8 +6,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <link rel="shortcut icon" href="{{ url_for('static', filename='img/favicon.ico') }}">
 
-    <!-- SJVA2 / 구버전 Flask-SocketIO 호환용 1.4.6 -->
-    <script type="text/javascript" src="https://cdnjs.cloudflare.com/ajax/libs/socket.io/1.4.6/socket.io.js"></script>
+    <!-- Flask-SocketIO 4.3.2 (Engine.IO v3) 호환용 클라이언트 -->
+    <script src="https://cdn.jsdelivr.net/npm/socket.io-client@2.4.0/dist/socket.io.js"></script>
 
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/xterm@4/css/xterm.min.css">
     <style>
@@ -71,7 +71,11 @@
         brightWhite: '#FFFFFF',
       };
 
-      const socket = io.connect(`${location.origin}/${package_name}`);
+      const socket = io(`${location.origin}/${package_name}`, {
+        path: '/socket.io',
+        transports: ['polling', 'websocket'],
+        timeout: 20000,
+      });
 
       const termEl = document.getElementById('terminal');
       const term = new Terminal({
@@ -97,7 +101,7 @@
       };
 
       socket.on('connect', () => {
-        console.log('connected');
+        console.log('connected', socket.id);
         resize();
         term.focus();
       });
