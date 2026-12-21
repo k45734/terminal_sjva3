@@ -1,3 +1,7 @@
+{% extends "base.html" %}
+{% block content %}
+<div id="terminal" style="height: calc(100vh - 120px); width: 100%; background: #2D2E2C;"></div>
+<!-- xterm / FitAddon / socket 연결 스크립트 -->
 <!DOCTYPE html>
 <html lang="ko">
   <head>
@@ -135,3 +139,4 @@
     </script>
   </body>
 </html>
+{% endblock %}
