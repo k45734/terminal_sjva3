@@ -1,142 +1,167 @@
 {% extends "base.html" %}
+
 {% block content %}
-<div id="terminal" style="height: calc(100vh - 120px); width: 100%; background: #2D2E2C;"></div>
-<!-- xterm / FitAddon / socket 연결 스크립트 -->
-<!DOCTYPE html>
-<html lang="ko">
-  <head>
-    <title>{{ get_web_title() }} - Terminal</title>
-    <meta name="google" value="notranslate">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <link rel="shortcut icon" href="{{ url_for('static', filename='img/favicon.ico') }}">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/xterm@4/css/xterm.min.css">
+<style>
+  .terminal-page-wrap {
+    width: 100%;
+    height: calc(100vh - 140px);
+    min-height: 420px;
+    padding: 0;
+    margin: 0;
+    background: #2D2E2C;
+    border-radius: 4px;
+    overflow: hidden;
+  }
+  #terminal {
+    width: 100%;
+    height: 100%;
+  }
+  #terminal .xterm,
+  #terminal .xterm-viewport {
+    width: 100% !important;
+    height: 100% !important;
+  }
+</style>
 
-    <!-- Flask-SocketIO 4.3.2 (Engine.IO v3) 호환용 클라이언트 -->
-    <script src="https://cdn.jsdelivr.net/npm/socket.io-client@2.4.0/dist/socket.io.js"></script>
+<div class="terminal-page-wrap">
+  <div id="terminal"></div>
+</div>
 
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/xterm@4/css/xterm.min.css">
-    <style>
-      html, body, #terminal {
-        height: 100%;
-        width: 100%;
-        margin: 0;
-        padding: 0;
-        overflow: hidden;
-        background: #2D2E2C;
-      }
-    </style>
+<!-- Flask-SocketIO 4.3.2 (Engine.IO v3) 호환용 클라이언트 -->
+<script src="https://cdn.jsdelivr.net/npm/socket.io-client@2.4.0/dist/socket.io.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/xterm@4/lib/xterm.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/xterm-addon-web-links@0.4.0/lib/xterm-addon-web-links.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/xterm-addon-fit@0.5.0/lib/xterm-addon-fit.min.js"></script>
 
-    <script src="https://cdn.jsdelivr.net/npm/xterm@4/lib/xterm.min.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/xterm-addon-web-links@0.4.0/lib/xterm-addon-web-links.min.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/xterm-addon-fit@0.5.0/lib/xterm-addon-fit.min.js"></script>
-  </head>
-  <body class="body">
-    <div id="terminal"></div>
+<script>
+  (function () {
+    'use strict';
 
-    <script>
-      'use strict';
-      const package_name = '{{ arg["package_name"] }}';
+    const packageName = '{{ arg["package_name"] }}';
+    const termEl = document.getElementById('terminal');
+    const wrapEl = document.querySelector('.terminal-page-wrap');
 
-      const base64_encode = (str) =>
-        btoa(
-          encodeURIComponent(str).replace(/%([0-9A-F]{2})/g, (match, p1) =>
-            String.fromCharCode(parseInt(p1, 16))
-          )
-        );
+    const base64Encode = (str) =>
+      btoa(
+        encodeURIComponent(str).replace(/%([0-9A-F]{2})/g, (match, p1) =>
+          String.fromCharCode(parseInt(p1, 16))
+        )
+      );
 
-      const debounce = (func, wait) => {
-        let timeout;
-        return function () {
-          const context = this;
-          const args = arguments;
-          clearTimeout(timeout);
-          timeout = setTimeout(() => func.apply(context, args), wait);
-        };
+    const debounce = (func, wait) => {
+      let timeout;
+      return function () {
+        const context = this;
+        const args = arguments;
+        clearTimeout(timeout);
+        timeout = setTimeout(() => func.apply(context, args), wait);
       };
+    };
 
-      const baseTheme = {
-        foreground: '#F8F8F8',
-        background: '#2D2E2C',
-        selection: '#5DA5D533',
-        black: '#1E1E1D',
-        brightBlack: '#262625',
-        red: '#CE5C5C',
-        brightRed: '#FF7272',
-        green: '#5BCC5B',
-        brightGreen: '#72FF72',
-        yellow: '#CCCC5B',
-        brightYellow: '#FFFF72',
-        blue: '#5D5DD3',
-        brightBlue: '#7279FF',
-        magenta: '#BC5ED1',
-        brightMagenta: '#E572FF',
-        cyan: '#5DA5D5',
-        brightCyan: '#72F0FF',
-        white: '#F8F8F8',
-        brightWhite: '#FFFFFF',
-      };
+    const baseTheme = {
+      foreground: '#F8F8F8',
+      background: '#2D2E2C',
+      selection: '#5DA5D533',
+      black: '#1E1E1D',
+      brightBlack: '#262625',
+      red: '#CE5C5C',
+      brightRed: '#FF7272',
+      green: '#5BCC5B',
+      brightGreen: '#72FF72',
+      yellow: '#CCCC5B',
+      brightYellow: '#FFFF72',
+      blue: '#5D5DD3',
+      brightBlue: '#7279FF',
+      magenta: '#BC5ED1',
+      brightMagenta: '#E572FF',
+      cyan: '#5DA5D5',
+      brightCyan: '#72F0FF',
+      white: '#F8F8F8',
+      brightWhite: '#FFFFFF',
+    };
 
-      const socket = io(`${location.origin}/${package_name}`, {
-        path: '/socket.io',
-        transports: ['polling', 'websocket'],
-        timeout: 20000,
-      });
+    const socket = io(`${location.origin}/${packageName}`, {
+      path: '/socket.io',
+      transports: ['polling', 'websocket'],
+      timeout: 20000,
+    });
 
-      const termEl = document.getElementById('terminal');
-      const term = new Terminal({
-        fontFamily: '"Cascadia Code", Menlo, monospace',
-        theme: baseTheme,
-        cursorBlink: true,
-      });
+    const term = new Terminal({
+      fontFamily: '"Cascadia Code", Menlo, monospace',
+      theme: baseTheme,
+      cursorBlink: true,
+    });
 
-      const webLinksAddon = new WebLinksAddon.WebLinksAddon();
-      const fitAddon = new FitAddon.FitAddon();
+    const webLinksAddon = new WebLinksAddon.WebLinksAddon();
+    const fitAddon = new FitAddon.FitAddon();
 
-      term.loadAddon(webLinksAddon);
-      term.loadAddon(fitAddon);
-      term.open(termEl);
-      fitAddon.fit();
-      term.focus();
+    term.loadAddon(webLinksAddon);
+    term.loadAddon(fitAddon);
+    term.open(termEl);
 
-      const resize = () => {
+    const resize = () => {
+      try {
         fitAddon.fit();
         if (socket.connected) {
           socket.emit('resize', { cols: term.cols, rows: term.rows });
         }
-      };
+      } catch (e) {
+        console.warn('resize failed:', e);
+      }
+    };
 
-      socket.on('connect', () => {
-        console.log('connected', socket.id);
-        resize();
-        term.focus();
-      });
+    const debouncedResize = debounce(resize, 100);
 
-      socket.on('connect_error', (err) => {
-        console.error('connect_error:', err);
-      });
+    socket.on('connect', () => {
+      console.log('connected', socket.id);
+      resize();
+      term.focus();
+    });
 
-      socket.on('disconnect', (reason) => {
-        console.log('disconnected:', reason);
-      });
+    socket.on('connect_error', (err) => {
+      console.error('connect_error:', err);
+    });
 
-      socket.on('output', (data) => {
-        term.write(data);
-      });
+    socket.on('disconnect', (reason) => {
+      console.log('disconnected:', reason);
+    });
 
-      term.onData((data) => {
-        if (!socket.connected) {
-          console.warn('socket not connected; input dropped');
-          return;
-        }
-        // 한글 깨짐 방지를 위해 base64 인코딩 후 전송
-        socket.emit('input', base64_encode(data));
-      });
+    socket.on('output', (data) => {
+      term.write(data);
+    });
 
-      termEl.addEventListener('click', () => {
-        term.focus();
-      });
+    term.onData((data) => {
+      if (!socket.connected) {
+        console.warn('socket not connected; input dropped');
+        return;
+      }
+      socket.emit('input', base64Encode(data));
+    });
 
-      window.addEventListener('resize', debounce(resize, 100));
-    </script>
-  </body>
-</html>
+    termEl.addEventListener('click', () => {
+      term.focus();
+    });
+
+    window.addEventListener('resize', debouncedResize);
+
+    if (window.ResizeObserver && wrapEl) {
+      const observer = new ResizeObserver(debouncedResize);
+      observer.observe(wrapEl);
+    }
+
+    // 메뉴/사이드바 토글이나 초기 레이아웃 확정 후 크기 맞춤
+    setTimeout(() => {
+      resize();
+      term.focus();
+    }, 150);
+
+    // 페이지 이탈 시 소켓 정리
+    window.addEventListener('beforeunload', () => {
+      try {
+        socket.disconnect();
+      } catch (e) {}
+    });
+  })();
+</script>
 {% endblock %}
